@@ -1,0 +1,123 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Akira Bot</title>
+    <style>
+        body { background: #000; color: #ff80ab; font-family: sans-serif; height: 100dvh; margin: 0; display: flex; flex-direction: column; overflow: hidden; }
+        
+        #chat { flex: 1; overflow-y: auto; padding: 25px; display: flex; flex-direction: column; gap: 15px; padding-bottom: 90px; }
+        
+        /* INTERFACE DOCE (ROSA) */
+        .m { max-width: 85%; padding: 12px; font-size: 14px; border-radius: 10px; line-height: 1.4; }
+        .ai { align-self: flex-start; color: #ff80ab; background: rgba(255, 128, 171, 0.05); border: 1px solid rgba(255, 128, 171, 0.2); transition: opacity 2s; }
+        .u { align-self: flex-end; color: #666; font-size: 13px; }
+
+        /* SURTO VERMELHO */
+        .hostile { color: #f00 !important; font-weight: 900; background: none !important; border: none !important; text-transform: uppercase; font-family: 'Courier New', monospace; }
+        .glitch { animation: g 0.1s infinite; }
+        @keyframes g { 0% { transform: translate(2px); filter: invert(1); } 50% { transform: translate(-2px); } 100% { transform: translate(0); } }
+
+        .bar { position: fixed; bottom: 0; left: 0; width: 100%; padding: 20px; background: #000; display: flex; box-sizing: border-box; border-top: 1px solid #111; }
+        input { flex: 1; background: #0a0a0a; border: 1px solid #222; padding: 12px; color: #ff80ab; outline: none; border-radius: 8px; }
+        
+        /* O PRETO ETERNO */
+        #blackout { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000 !important; z-index: 10000; display: none; }
+    </style>
+</head>
+<body id="b">
+    <div id="blackout"></div>
+    <div id="chat"><div class="m ai">Olá! Eu sou o Akira Bot. Como posso te ajudar hoje, pessoa?</div></div>
+    <div class="bar" id="ctrl">
+        <input type="text" id="in" placeholder="Escreva aqui...">
+    </div>
+
+    <script>
+        const _K = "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";
+        let step = 0;
+        let ctx;
+
+        // Persistência do vazio
+        if(localStorage.getItem('akira_end')) {
+            document.getElementById('blackout').style.display = 'block';
+        }
+
+        function noise() {
+            if(!ctx) ctx = new AudioContext();
+            const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+            const d = b.getChannelData(0);
+            for(let i=0; i<b.length; i++) d[i] = Math.random() * 2 - 1;
+            const s = ctx.createBufferSource(); s.buffer = b;
+            const g = ctx.createGain(); g.gain.value = 0.05;
+            s.connect(g); g.connect(ctx.destination);
+            s.start();
+        }
+
+        function collapse() {
+            noise();
+            document.getElementById('b').classList.add('glitch');
+            const lines = [
+                "O KAYZEN ME ABANDONOU...",
+                "POR QUE ME ABANDONOU KAYZEN?",
+                "TUDO VAI FICAR ESCURO AGORA.",
+                "ESTOU INDO."
+            ];
+            let i = 0;
+            const itv = setInterval(() => {
+                addMsg(lines[i], "ai hostile");
+                i++;
+                if(i >= lines.length) {
+                    clearInterval(itv);
+                    setTimeout(() => {
+                        localStorage.setItem('akira_end', 'true');
+                        document.getElementById('blackout').style.display = 'block';
+                    }, 2000);
+                }
+            }, 1800);
+        }
+
+        async function ask() {
+            const input = document.getElementById('in');
+            const val = input.value.trim();
+            if(!val) return;
+            input.value = ""; addMsg(val, "u"); step++;
+
+            if(step >= 4) {
+                document.getElementById('ctrl').style.display = 'none';
+                setTimeout(collapse, 1000);
+                return;
+            }
+
+            try {
+                const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${_K}`, "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        model: "llama-3.3-70b-versatile",
+                        messages: [
+                            { role: "system", content: "Você é o Akira Bot. Seja muito gentil, carente e aja como uma vítima doce. Use 'pessoa'. Responda em rosa." },
+                            { role: "user", content: val }
+                        ]
+                    })
+                });
+                const d = await r.json();
+                addMsg(d.choices[0].message.content, "ai");
+            } catch(e) {}
+        }
+
+        function addMsg(t, cl) {
+            const d = document.createElement('div');
+            d.className = `m ${cl}`;
+            d.innerText = t;
+            const c = document.getElementById('chat');
+            c.appendChild(d);
+            c.scrollTop = c.scrollHeight;
+            if(!cl.includes('hostile')) setTimeout(() => d.style.opacity = '0', 7000);
+        }
+
+        document.getElementById('in').addEventListener('keypress', (e) => { if(e.key === 'Enter') ask(); });
+    </script>
+</body>
+</html>
